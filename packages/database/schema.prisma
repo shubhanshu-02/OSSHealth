@@ -1,0 +1,438 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Project {
+  id          String   @id @default(cuid())
+  owner       String
+  name        String
+  fullName    String   @unique
+  description String?
+  url         String
+  language    String?
+  stars       Int      @default(0)
+  forks       Int      @default(0)
+  openIssues  Int      @default(0)
+  platform    Platform @default(GITHUB)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  pushedAt  DateTime?
+  
+  // Relations
+  health         ProjectHealth?
+  dependencies   Dependency[]
+  vulnerabilities Vulnerability[]
+  maintainers    ProjectMaintainer[]
+  contributors   ProjectContributor[]
+  releases       Release[]
+  alerts         Alert[]
+  watchers       UserProject[]
+  
+  // Indexes
+  @@index([owner, name])
+  @@index([language])
+  @@index([stars])
+  @@index([updatedAt])
+  @@map("projects")
+}
+
+model ProjectHealth {
+  id        String   @id @default(cuid())
+  projectId String   @unique
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  // Scores (0-100)
+  overallScore    Float @default(0)
+  securityScore   Float @default(0)
+  maintenanceScore Float @default(0)
+  communityScore  Float @default(0)
+  dependencyScore Float @default(0)
+  
+  // Detailed metrics
+  vulnerabilityCount      Int   @default(0)
+  criticalVulnerabilities Int   @default(0)
+  securityAuditScore     Float @default(0)
+  
+  commitFrequency        Float @default(0)
+  issueResponseTime      Float @default(0)
+  prMergeTime           Float @default(0)
+  maintainerActivity    Float @default(0)
+  
+  contributorCount       Int   @default(0)
+  contributorDiversity   Float @default(0)
+  communityEngagement    Float @default(0)
+  documentationQuality   Float @default(0)
+  
+  outdatedDependencies   Int   @default(0)
+  dependencyRisk        Float @default(0)
+  licenseCompliance     Float @default(0)
+  
+  riskLevel         RiskLevel         @default(MEDIUM)
+  maintenanceStatus MaintenanceStatus @default(ACTIVE)
+  communityHealth   CommunityHealth   @default(MODERATE)
+  
+  lastUpdated DateTime @default(now()) @updatedAt
+  
+  // Relations
+  trends HealthTrend[]
+  
+  @@map("project_health")
+}
+
+model HealthTrend {
+  id              String        @id @default(cuid())
+  projectHealthId String
+  projectHealth   ProjectHealth @relation(fields: [projectHealthId], references: [id], onDelete: Cascade)
+  
+  timestamp       DateTime
+  overallScore    Float
+  securityScore   Float
+  maintenanceScore Float
+  communityScore  Float
+  dependencyScore Float
+  
+  @@index([projectHealthId, timestamp])
+  @@map("health_trends")
+}
+
+model Dependency {
+  id            String         @id @default(cuid())
+  projectId     String
+  project       Project        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  name          String
+  version       String
+  latestVersion String?
+  type          DependencyType @default(DIRECT)
+  isOutdated    Boolean        @default(false)
+  healthScore   Float          @default(100)
+  license       String?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  vulnerabilities DependencyVulnerability[]
+  
+  @@unique([projectId, name, type])
+  @@index([projectId])
+  @@index([name])
+  @@map("dependencies")
+}
+
+model Vulnerability {
+  id               String                    @id @default(cuid())
+  cveId            String?                   @unique
+  title            String
+  description      String
+  severity         VulnerabilitySeverity
+  score            Float
+  publishedAt      DateTime
+  fixedAt          DateTime?
+  status           VulnerabilityStatus       @default(OPEN)
+  affectedVersions String[]
+  fixedVersions    String[]
+  references       String[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  projects     ProjectVulnerability[]
+  dependencies DependencyVulnerability[]
+  
+  @@index([severity])
+  @@index([status])
+  @@index([publishedAt])
+  @@map("vulnerabilities")
+}
+
+model ProjectVulnerability {
+  projectId       String
+  vulnerabilityId String
+  project         Project       @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  vulnerability   Vulnerability @relation(fields: [vulnerabilityId], references: [id], onDelete: Cascade)
+  
+  detectedAt DateTime @default(now())
+  
+  @@id([projectId, vulnerabilityId])
+  @@map("project_vulnerabilities")
+}
+
+model DependencyVulnerability {
+  dependencyId    String
+  vulnerabilityId String
+  dependency      Dependency    @relation(fields: [dependencyId], references: [id], onDelete: Cascade)
+  vulnerability   Vulnerability @relation(fields: [vulnerabilityId], references: [id], onDelete: Cascade)
+  
+  @@id([dependencyId, vulnerabilityId])
+  @@map("dependency_vulnerabilities")
+}
+
+model Maintainer {
+  id             String   @id @default(cuid())
+  username       String   @unique
+  name           String?
+  email          String?
+  avatarUrl      String?
+  platform       Platform @default(GITHUB)
+  joinedAt       DateTime @default(now())
+  lastActive     DateTime?
+  contributionCount Int   @default(0)
+  responseTime   Float?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  projects ProjectMaintainer[]
+  
+  @@index([username])
+  @@index([platform])
+  @@map("maintainers")
+}
+
+model ProjectMaintainer {
+  projectId    String
+  maintainerId String
+  project      Project    @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  maintainer   Maintainer @relation(fields: [maintainerId], references: [id], onDelete: Cascade)
+  
+  role      MaintainerRole @default(CONTRIBUTOR)
+  joinedAt  DateTime       @default(now())
+  
+  @@id([projectId, maintainerId])
+  @@map("project_maintainers")
+}
+
+model Contributor {
+  id                String   @id @default(cuid())
+  username          String
+  name              String?
+  avatarUrl         String?
+  platform          Platform @default(GITHUB)
+  contributionCount Int      @default(0)
+  firstContribution DateTime?
+  lastContribution  DateTime?
+  contributionTypes ContributionType[]
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  projects ProjectContributor[]
+  
+  @@unique([username, platform])
+  @@index([username])
+  @@map("contributors")
+}
+
+model ProjectContributor {
+  projectId     String
+  contributorId String
+  project       Project     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  contributor   Contributor @relation(fields: [contributorId], references: [id], onDelete: Cascade)
+  
+  contributionCount Int      @default(0)
+  firstContribution DateTime?
+  lastContribution  DateTime?
+  
+  @@id([projectId, contributorId])
+  @@map("project_contributors")
+}
+
+model Release {
+  id           String   @id @default(cuid())
+  projectId    String
+  project      Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  tagName      String
+  name         String
+  description  String?
+  publishedAt  DateTime
+  isPrerelease Boolean  @default(false)
+  
+  createdAt DateTime @default(now())
+  
+  // Relations
+  assets ReleaseAsset[]
+  
+  @@unique([projectId, tagName])
+  @@index([projectId])
+  @@index([publishedAt])
+  @@map("releases")
+}
+
+model ReleaseAsset {
+  id            String  @id @default(cuid())
+  releaseId     String
+  release       Release @relation(fields: [releaseId], references: [id], onDelete: Cascade)
+  
+  name          String
+  downloadCount Int     @default(0)
+  size          Int
+  contentType   String
+  
+  @@index([releaseId])
+  @@map("release_assets")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  email     String   @unique
+  name      String?
+  avatarUrl String?
+  
+  // Preferences
+  emailNotifications Boolean @default(true)
+  securityAlerts     Boolean @default(true)
+  weeklyDigest       Boolean @default(true)
+  theme              Theme   @default(SYSTEM)
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  // Relations
+  alerts          Alert[]
+  watchedProjects UserProject[]
+  
+  @@map("users")
+}
+
+model UserProject {
+  userId    String
+  projectId String
+  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  project   Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  watchedAt DateTime @default(now())
+  
+  @@id([userId, projectId])
+  @@map("user_projects")
+}
+
+model Alert {
+  id        String        @id @default(cuid())
+  userId    String?
+  user      User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  projectId String?
+  project   Project?      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  type      AlertType
+  severity  AlertSeverity
+  title     String
+  message   String
+  actionUrl String?
+  
+  conditions Json?
+  isEnabled  Boolean @default(true)
+  
+  createdAt DateTime  @default(now())
+  readAt    DateTime?
+  
+  @@index([userId])
+  @@index([projectId])
+  @@index([type])
+  @@index([severity])
+  @@map("alerts")
+}
+
+// Enums
+enum Platform {
+  GITHUB
+  GITLAB
+  BITBUCKET
+}
+
+enum DependencyType {
+  DIRECT
+  TRANSITIVE
+  DEV
+  PEER
+}
+
+enum VulnerabilitySeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum VulnerabilityStatus {
+  OPEN
+  FIXED
+  DISMISSED
+  FALSE_POSITIVE
+}
+
+enum MaintainerRole {
+  OWNER
+  ADMIN
+  MAINTAINER
+  CONTRIBUTOR
+}
+
+enum ContributionType {
+  CODE
+  DOCUMENTATION
+  ISSUES
+  REVIEWS
+  TESTING
+}
+
+enum RiskLevel {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  MINIMAL
+}
+
+enum MaintenanceStatus {
+  ACTIVE
+  MAINTAINED
+  DEPRECATED
+  UNMAINTAINED
+  ARCHIVED
+}
+
+enum CommunityHealth {
+  THRIVING
+  HEALTHY
+  MODERATE
+  CONCERNING
+  INACTIVE
+}
+
+enum AlertType {
+  VULNERABILITY_DETECTED
+  HEALTH_SCORE_DROPPED
+  DEPENDENCY_OUTDATED
+  MAINTAINER_INACTIVE
+  SECURITY_AUDIT_FAILED
+}
+
+enum AlertSeverity {
+  CRITICAL
+  HIGH
+  MEDIUM
+  LOW
+  INFO
+}
+
+enum Theme {
+  LIGHT
+  DARK
+  SYSTEM
+}
