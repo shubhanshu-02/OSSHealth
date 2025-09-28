@@ -30,12 +30,18 @@ model Project {
   // Relations
   health         ProjectHealth?
   dependencies   Dependency[]
-  vulnerabilities Vulnerability[]
+  vulnerabilities ProjectVulnerability[]
   maintainers    ProjectMaintainer[]
   contributors   ProjectContributor[]
   releases       Release[]
   alerts         Alert[]
   watchers       UserProject[]
+  
+  // Analytics relations
+  metricsHistory        ProjectMetricsHistory[]
+  vulnerabilityTrends   VulnerabilityTrend[]
+  dependencyTrends      DependencyTrend[]
+  communityMetrics      CommunityMetricsHistory[]
   
   // Indexes
   @@index([owner, name])
@@ -102,6 +108,87 @@ model HealthTrend {
   
   @@index([projectHealthId, timestamp])
   @@map("health_trends")
+}
+
+model ProjectMetricsHistory {
+  id                String   @id @default(cuid())
+  projectId         String
+  project           Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  timestamp         DateTime
+  stars             Int      @default(0)
+  forks             Int      @default(0)
+  openIssues        Int      @default(0)
+  contributorCount  Int      @default(0)
+  commitCount       Int      @default(0)
+  releaseCount      Int      @default(0)
+  vulnerabilityCount Int     @default(0)
+  dependencyCount   Int      @default(0)
+  
+  createdAt DateTime @default(now())
+  
+  @@index([projectId, timestamp])
+  @@index([timestamp])
+  @@map("project_metrics_history")
+}
+
+model VulnerabilityTrend {
+  id            String   @id @default(cuid())
+  projectId     String
+  project       Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  timestamp     DateTime
+  criticalCount Int      @default(0)
+  highCount     Int      @default(0)
+  mediumCount   Int      @default(0)
+  lowCount      Int      @default(0)
+  totalCount    Int      @default(0)
+  fixedCount    Int      @default(0)
+  
+  createdAt DateTime @default(now())
+  
+  @@index([projectId, timestamp])
+  @@index([timestamp])
+  @@map("vulnerability_trends")
+}
+
+model DependencyTrend {
+  id                      String   @id @default(cuid())
+  projectId               String
+  project                 Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  timestamp               DateTime
+  totalDependencies       Int      @default(0)
+  outdatedDependencies    Int      @default(0)
+  vulnerableDependencies  Int      @default(0)
+  directDependencies      Int      @default(0)
+  transitiveDependencies  Int      @default(0)
+  
+  createdAt DateTime @default(now())
+  
+  @@index([projectId, timestamp])
+  @@index([timestamp])
+  @@map("dependency_trends")
+}
+
+model CommunityMetricsHistory {
+  id                 String   @id @default(cuid())
+  projectId          String
+  project            Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  
+  timestamp          DateTime
+  contributorCount   Int      @default(0)
+  newContributors    Int      @default(0)
+  activeContributors Int      @default(0)
+  avgResponseTime    Float    @default(0)
+  prMergeRate        Float    @default(0)
+  issueCloseRate     Float    @default(0)
+  
+  createdAt DateTime @default(now())
+  
+  @@index([projectId, timestamp])
+  @@index([timestamp])
+  @@map("community_metrics_history")
 }
 
 model Dependency {

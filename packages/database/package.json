@@ -1,0 +1,32 @@
+{
+  "name": "@oss-health/database",
+  "version": "1.0.0",
+  "description": "Database layer with Prisma ORM for OSS Health Platform",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "clean": "rm -rf dist node_modules/.prisma",
+    "db:generate": "prisma generate",
+    "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
+    "db:migrate:reset": "prisma migrate reset --force",
+    "db:seed": "tsx src/seed.ts",
+    "db:studio": "prisma studio",
+    "db:push": "prisma db push",
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.17.0"
+  },
+  "devDependencies": {
+    "prisma": "^5.17.0",
+    "tsx": "^4.6.0",
+    "typescript": "^5.0.0"
+  },
+  "files": [
+    "dist",
+    "schema.prisma"
+  ]
+}
